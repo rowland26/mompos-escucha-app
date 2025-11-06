@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:mompos_escucha/screens/comentarios_screen.dart';
@@ -11,6 +12,7 @@ class AudioGuideScreen extends StatefulWidget {
   final String transcripcion;
   final String? imagenUrl;
   final String sitioId;
+
   const AudioGuideScreen({
     super.key,
     required this.titulo,
@@ -31,11 +33,18 @@ class _AudioGuideScreenState extends State<AudioGuideScreen> {
   late AudioPlayer _player;
   bool reproduciendo = false;
 
+  // 👇 Transcripción segmentada
+  List<Map<String, dynamic>> _segments = [];
+  int _currentIndex = 0;
+  bool _isSegmented = false;
+
   @override
   void initState() {
     super.initState();
     _player = AudioPlayer();
     _initAudio();
+    _parseTranscripcion();
+    _listenToAudioProgress();
     _checkIfFavorite();
   }
 
@@ -47,6 +56,35 @@ class _AudioGuideScreenState extends State<AudioGuideScreen> {
         context,
       ).showSnackBar(SnackBar(content: Text("Error cargando audio: $e")));
     }
+  }
+
+  void _parseTranscripcion() {
+    try {
+      final dynamic parsed = jsonDecode(widget.transcripcion);
+      if (parsed is List) {
+        _segments = List<Map<String, dynamic>>.from(parsed);
+        _isSegmented = true;
+      }
+    } catch (_) {
+      _isSegmented = false;
+    }
+  }
+
+  void _listenToAudioProgress() {
+    _player.positionStream.listen((pos) {
+      if (!_isSegmented) return;
+      for (int i = 0; i < _segments.length; i++) {
+        final seg = _segments[i];
+        final start = Duration(seconds: (seg['start'] as num).toInt());
+        final end = Duration(seconds: (seg['end'] as num).toInt());
+        if (pos >= start && pos <= end) {
+          if (_currentIndex != i && mounted) {
+            setState(() => _currentIndex = i);
+          }
+          break;
+        }
+      }
+    });
   }
 
   @override
@@ -108,12 +146,12 @@ class _AudioGuideScreenState extends State<AudioGuideScreen> {
       body: Stack(
         children: [
           // Título
-          Positioned(
+          const Positioned(
             left: 120,
             top: 40,
             child: Text(
               "Audio guía",
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
                 color: Colors.black,
@@ -163,7 +201,7 @@ class _AudioGuideScreenState extends State<AudioGuideScreen> {
             top: 330,
             child: Container(
               width: 360,
-              height: 140,
+              height: 160,
               decoration: BoxDecoration(
                 color: const Color(0x80E6D8B4),
                 borderRadius: BorderRadius.circular(20),
@@ -171,6 +209,7 @@ class _AudioGuideScreenState extends State<AudioGuideScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
+                  // Barra de progreso
                   StreamBuilder<Duration>(
                     stream: _player.positionStream,
                     builder: (context, snapshot) {
@@ -189,13 +228,55 @@ class _AudioGuideScreenState extends State<AudioGuideScreen> {
                       );
                     },
                   ),
-                  IconButton(
-                    icon: Icon(
-                      reproduciendo ? Icons.pause_circle : Icons.play_circle,
-                      size: 64,
-                      color: Colors.amber,
-                    ),
-                    onPressed: _togglePlay,
+
+                  // Controles de reproducción
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      // Retroceder 10s
+                      IconButton(
+                        icon: const Icon(
+                          Icons.replay_10,
+                          size: 36,
+                          color: Colors.black,
+                        ),
+                        onPressed: () async {
+                          final current = await _player.position;
+                          final newPos = current - const Duration(seconds: 10);
+                          _player.seek(
+                            newPos < Duration.zero ? Duration.zero : newPos,
+                          );
+                        },
+                      ),
+
+                      // Play/Pause
+                      IconButton(
+                        icon: Icon(
+                          reproduciendo
+                              ? Icons.pause_circle
+                              : Icons.play_circle,
+                          size: 64,
+                          color: Colors.amber,
+                        ),
+                        onPressed: _togglePlay,
+                      ),
+
+                      // Adelantar 10s
+                      IconButton(
+                        icon: const Icon(
+                          Icons.forward_10,
+                          size: 36,
+                          color: Colors.black,
+                        ),
+                        onPressed: () async {
+                          final current = await _player.position;
+                          final duration =
+                              await _player.duration ?? Duration.zero;
+                          final newPos = current + const Duration(seconds: 10);
+                          _player.seek(newPos > duration ? duration : newPos);
+                        },
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -205,7 +286,7 @@ class _AudioGuideScreenState extends State<AudioGuideScreen> {
           // Título transcripción
           const Positioned(
             left: 12,
-            top: 480,
+            top: 490,
             child: Text(
               "Transcripción",
               style: TextStyle(
@@ -216,16 +297,43 @@ class _AudioGuideScreenState extends State<AudioGuideScreen> {
             ),
           ),
 
-          // Texto de transcripción
+          // Transcripción dinámica o texto plano
           Positioned(
             left: 14,
             top: 520,
             child: SizedBox(
               width: 360,
-              child: Text(
-                widget.transcripcion,
-                style: const TextStyle(fontSize: 16, color: Colors.black87),
-              ),
+              height: 200,
+              child: _isSegmented
+                  ? ListView.builder(
+                      itemCount: _segments.length,
+                      itemBuilder: (context, i) {
+                        final seg = _segments[i];
+                        final isActive = i == _currentIndex;
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Text(
+                            seg['text'],
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: isActive ? Colors.blue : Colors.black87,
+                              fontWeight: isActive
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
+                          ),
+                        );
+                      },
+                    )
+                  : SingleChildScrollView(
+                      child: Text(
+                        widget.transcripcion,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          color: Colors.black87,
+                        ),
+                      ),
+                    ),
             ),
           ),
 
@@ -236,9 +344,9 @@ class _AudioGuideScreenState extends State<AudioGuideScreen> {
             child: SizedBox(
               width: 140,
               height: 42,
-              child: OutlinedButton.icon(
+              child: ElevatedButton.icon(
                 onPressed: _toggleFavorito,
-                style: OutlinedButton.styleFrom(
+                style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xCCE6D8B4),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(20),
@@ -258,12 +366,12 @@ class _AudioGuideScreenState extends State<AudioGuideScreen> {
 
           // Botón de comentarios
           Positioned(
-            left: 207,
+            left: 203,
             top: 750,
             child: SizedBox(
-              width: 140,
+              width: 155,
               height: 42,
-              child: ElevatedButton(
+              child: ElevatedButton.icon(
                 onPressed: () {
                   Navigator.push(
                     context,
@@ -282,7 +390,8 @@ class _AudioGuideScreenState extends State<AudioGuideScreen> {
                     borderRadius: BorderRadius.circular(20),
                   ),
                 ),
-                child: const Text(
+                icon: const Icon(Icons.comment, color: Colors.black54),
+                label: const Text(
                   "Comentarios",
                   style: TextStyle(color: Colors.black),
                 ),

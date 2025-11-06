@@ -88,11 +88,13 @@ class _MainMapScreenState extends State<MainMapScreen> {
   Punto? seleccionado;
   bool cargando = true;
 
-  //  Variables de geolocalización
+  // Variables de geolocalización
   StreamSubscription<Position>? _posSub;
   Position? _currentPos;
   final double _umbralMetros = 50;
   bool _yaNotifiqueCerca = false;
+
+  final MapController _mapController = MapController();
 
   @override
   void initState() {
@@ -158,6 +160,12 @@ class _MainMapScreenState extends State<MainMapScreen> {
           ),
         ).listen((pos) {
           setState(() => _currentPos = pos);
+
+          _mapController.move(
+            LatLng(pos.latitude, pos.longitude),
+            _mapController.camera.zoom,
+          );
+
           _evaluarProximidad();
         });
   }
@@ -209,6 +217,7 @@ class _MainMapScreenState extends State<MainMapScreen> {
       body: Stack(
         children: [
           FlutterMap(
+            mapController: _mapController,
             options: MapOptions(
               initialCenter: LatLng(9.2419, -74.4260),
               initialZoom: 15,
@@ -239,6 +248,25 @@ class _MainMapScreenState extends State<MainMapScreen> {
                       ),
                     );
                   }).toList(),
+                ),
+
+              if (_currentPos != null)
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: LatLng(
+                        _currentPos!.latitude,
+                        _currentPos!.longitude,
+                      ),
+                      width: 40,
+                      height: 40,
+                      child: const Icon(
+                        Icons.my_location,
+                        color: Colors.blue,
+                        size: 30,
+                      ),
+                    ),
+                  ],
                 ),
             ],
           ),
@@ -274,7 +302,7 @@ class _MainMapScreenState extends State<MainMapScreen> {
             ),
           ),
 
-          // boton de menú
+          // Botón de menú
           Positioned(
             left: 310,
             top: 50,
@@ -364,7 +392,7 @@ class _MainMapScreenState extends State<MainMapScreen> {
                       ),
                     ),
 
-                    /// Descripción
+                    // Descripción
                     Positioned(
                       left: 9,
                       top: 50,
@@ -380,7 +408,7 @@ class _MainMapScreenState extends State<MainMapScreen> {
                       ),
                     ),
 
-                    /// Horario
+                    // Horario
                     Positioned(
                       left: 9,
                       top: 90,
@@ -395,7 +423,7 @@ class _MainMapScreenState extends State<MainMapScreen> {
                       ),
                     ),
 
-                    /// Calificación
+                    // Calificación
                     Positioned(
                       left: 9,
                       top: 120,
@@ -427,7 +455,7 @@ class _MainMapScreenState extends State<MainMapScreen> {
                         ),
                       ),
 
-                    // boton Audio Guía
+                    // Botón Audio Guía
                     Positioned(
                       left: 125,
                       top: 189,
@@ -487,7 +515,7 @@ class _MainMapScreenState extends State<MainMapScreen> {
                       ),
                     ),
 
-                    // boton cerrar tarjeta
+                    // Botón cerrar tarjeta
                     Positioned(
                       right: 12,
                       top: 10,

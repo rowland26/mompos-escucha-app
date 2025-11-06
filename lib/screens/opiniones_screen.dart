@@ -51,7 +51,11 @@ class OpinionesScreen extends StatelessWidget {
             itemCount: comentarios.length,
             itemBuilder: (context, index) {
               final c = comentarios[index];
-              final usuario = c['usuario'] ?? "Anónimo";
+              final usuarioRaw = c['usuario'] ?? "Anónimo";
+
+              final usuario = usuarioRaw.toString().contains('@')
+                  ? usuarioRaw.toString().split('@')[0]
+                  : usuarioRaw.toString();
               final contenido = c['contenido'] ?? '';
               final fecha = c['creado_en']?.toString();
 
@@ -80,12 +84,15 @@ class OpinionesScreen extends StatelessWidget {
                           child: const Center(child: Text("Img")),
                         ),
                         const SizedBox(width: 20),
-                        Text(
-                          usuario,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.black,
+                        Expanded(
+                          child: Text(
+                            usuario,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.black,
+                            ),
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
