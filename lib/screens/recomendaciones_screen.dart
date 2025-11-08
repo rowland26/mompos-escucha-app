@@ -69,7 +69,7 @@ class _RecomendacionesScreenState extends State<RecomendacionesScreen> {
             ),
 
           if (!cargando && recomendaciones.isNotEmpty) ...[
-            if (recomendaciones.length > 0)
+            if (recomendaciones.isNotEmpty)
               Positioned(
                 left: 5,
                 top: 98,

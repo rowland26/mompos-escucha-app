@@ -127,7 +127,7 @@ class _FavoritosScreenState extends State<FavoritosScreen> {
             ),
 
           if (!cargando && favoritos.isNotEmpty) ...[
-            if (favoritos.length > 0)
+            if (favoritos.isNotEmpty)
               Positioned(
                 left: 15,
                 top: 125,

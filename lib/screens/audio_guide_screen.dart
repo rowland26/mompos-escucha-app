@@ -241,7 +241,7 @@ class _AudioGuideScreenState extends State<AudioGuideScreen> {
                           color: Colors.black,
                         ),
                         onPressed: () async {
-                          final current = await _player.position;
+                          final current = _player.position;
                           final newPos = current - const Duration(seconds: 10);
                           _player.seek(
                             newPos < Duration.zero ? Duration.zero : newPos,
@@ -269,9 +269,9 @@ class _AudioGuideScreenState extends State<AudioGuideScreen> {
                           color: Colors.black,
                         ),
                         onPressed: () async {
-                          final current = await _player.position;
+                          final current = _player.position;
                           final duration =
-                              await _player.duration ?? Duration.zero;
+                              _player.duration ?? Duration.zero;
                           final newPos = current + const Duration(seconds: 10);
                           _player.seek(newPos > duration ? duration : newPos);
                         },
